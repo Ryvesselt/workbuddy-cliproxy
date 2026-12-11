@@ -106,6 +106,41 @@ storage format. Keep a backup of the previously working `.so` before replacement
 
 ## WorkBuddy 视频生成
 
+### 普通 API Key
+
+安装 WorkBuddy 插件后，单独运行 v0.3.1 的 `workbuddy-video-gateway`。
+Linux 与 Windows 的可执行文件在 Release 的网关压缩包里，也可以用
+`docker build -f Dockerfile.gateway -t workbuddy-video-gateway .` 构建容器镜像。
+网关通过只读的 CPA 配置读取 `api-keys` 或 `access.api-keys`。
+CPA 动态插件宿主负责提供网关内部使用的视频管理接口。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `CPA_BASE_URL` | CPA 的内部地址，例如 `http://127.0.0.1:8317` |
+| `CPA_CONFIG_FILE` | 网关可读的 CPA 配置路径，例如 `/cpa/config.yaml` |
+| `CPA_MANAGEMENT_KEY` | 网关内部使用的 CPA 管理密钥原文 |
+| `CPA_MANAGEMENT_KEY_FILE` | 可用文件提供管理密钥，与上一项二选一 |
+| `WORKBUDDY_VIDEO_LISTEN` | 默认 `127.0.0.1:8320`。容器内监听容器端口时设为 `0.0.0.0:8320` |
+
+客户端使用普通 CPA Key，并通过 `Authorization: Bearer <API Key>` 或
+`X-API-Key` 传入。地址前缀为 `http://127.0.0.1:8320/v1/workbuddy/videos`。
+
+| 方法 | 后缀 | 用途 |
+| --- | --- | --- |
+| GET | `/models` | 查看账号可用的视频模型和参数 |
+| POST | `/generations` 或空后缀 | 提交视频任务，返回 `id` |
+| GET | `/tasks?task_id=<id>` | 用提交任务时的同一把普通 Key 查询状态、下载地址和实扣积分 |
+
+提交参数与下方管理接口一致。启用多个 WorkBuddy 凭据时，提交和目录请求用
+`auth_index` 选择账号。网关签发的任务 ID 已绑定该凭据和提交者的普通 Key。
+更换管理密钥后，原网关签发的任务 ID 会失效。
+
+在 Windows PowerShell 中把 CPA 地址、配置路径和管理密钥设为环境变量，
+运行 `.\workbuddy-video-gateway.exe`。容器部署时把 CPA 配置挂为只读，
+并让网关容器通过内部网络访问 CPA。
+
+### CPA 管理接口
+
 视频接口复用 CPA 已启用的 WorkBuddy 国内版凭据。接口位于管理 API 下，使用
 CPA 管理密钥。视频接口需要支持插件 JSON 响应原样透传的 CPA 宿主
 （插件协议第 6 版，已在 CPA 8.0.77 验证）。

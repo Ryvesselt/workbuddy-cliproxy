@@ -1,0 +1,13 @@
+FROM golang:1.26-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/workbuddy-video-gateway ./cmd/workbuddy-video-gateway
+RUN CGO_ENABLED=0 go build -trimpath -o /out/workbuddy-video-gateway ./cmd/workbuddy-video-gateway
+
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=build /out/workbuddy-video-gateway /workbuddy-video-gateway
+USER 65532:65532
+EXPOSE 8320
+ENTRYPOINT ["/workbuddy-video-gateway"]
