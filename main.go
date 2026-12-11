@@ -317,7 +317,7 @@ func wbRegistration(hostSchema uint32) registration {
 		SchemaVersion: schema,
 		Metadata: pluginapi.Metadata{
 			Name:             providerName,
-			Version:          "0.2.0",
+			Version:          "0.3.0",
 			Author:           "lovingfish (clean-room rebuild; original workbuddy by Sliverkiss)",
 			GitHubRepository: "https://github.com/lovingfish/workbuddy-cliproxy",
 		},
