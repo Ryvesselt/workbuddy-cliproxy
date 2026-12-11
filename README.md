@@ -103,3 +103,40 @@ function calls. Unit tests cover both behaviors.
 Build with Go 1.26+ and CGO enabled, e.g. `CGO_ENABLED=1 go build -buildmode=c-shared -o workbuddy.so .`.
 The changes target the existing CPA v8 plugin host without changing its OAuth
 storage format. Keep a backup of the previously working `.so` before replacement.
+
+## WorkBuddy 视频生成
+
+视频接口复用 CPA 已启用的 WorkBuddy 国内版凭据。接口位于管理 API 下，使用
+CPA 管理密钥。视频接口需要支持插件 JSON 响应原样透传的 CPA 宿主
+（插件协议第 6 版，已在 CPA 8.0.77 验证）。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/v0/management/workbuddy/videos/models` | 查看账号可用的模型与参数 |
+| POST | `/v0/management/workbuddy/videos/generations` | 提交任务，返回 `id`、`auth_index` |
+| GET | `/v0/management/workbuddy/videos/tasks` | 带 `task_id` 和 `auth_index` 查询任务 |
+
+启用多个 WorkBuddy 凭据时，在模型查询和提交请求的查询参数中指定 `auth_index`。
+可以从 CPA 的凭据列表读取这个值。查询任务时使用提交响应返回的同一个
+`auth_index`。轮询间隔可设为 5 秒。任务完成后从 `videos[].url` 下载，
+上游给出实际扣费时可读取 `credit`。
+
+```bash
+VIDEO_API=http://localhost:8317/v0/management/workbuddy/videos
+curl -H "Authorization: Bearer $CPA_MANAGEMENT_KEY" "$VIDEO_API/models"
+
+curl -X POST "$VIDEO_API/generations" \
+  -H "Authorization: Bearer $CPA_MANAGEMENT_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"kling-video-v3","prompt":"晨光照在一杯热茶上，蒸汽缓慢升起","seconds":5,"extra_parameters":{"resolution":"720P","aspect_ratio":"16:9"}}'
+
+curl -G "$VIDEO_API/tasks" \
+  -H "Authorization: Bearer $CPA_MANAGEMENT_KEY" \
+  --data-urlencode "task_id=$WORKBUDDY_TASK_ID" \
+  --data-urlencode "auth_index=$WORKBUDDY_AUTH_INDEX"
+```
+
+图生视频可以传 `image_url`，支持的模型还可使用 `last_image_url` 或
+`reference_images`、`reference_videos`、`reference_audios`。
+参考素材数组的每项使用对应键，例如 `{"image_url":"https://..."}`。
+各模型支持的素材组合、分辨率与时长以模型目录为准。提交请求可能消耗积分。

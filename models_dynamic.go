@@ -82,7 +82,7 @@ func combineModels(primary, secondary []pluginapi.ModelInfo) []pluginapi.ModelIn
 func discoverModels(ctx context.Context, auth *storedAuth) []pluginapi.ModelInfo {
 	// User agents affect the model catalog returned by /v3/config.
 	routes := []struct{ path, ua string }{
-		{"/v3/config", "WorkBuddy/5.5.4 WorkBuddy AI/5.5.4 CLI/2.137.1"},
+		{workBuddyConfigPath, workBuddyAppUA},
 		{"/v3/config", "CodeBuddyIDE/4.12.0 CodeBuddy/4.12.0"},
 		{"/console/enterprises/personal/models", clientUA},
 		{"/v2/enterprises/personal/models", clientUA},
@@ -171,6 +171,9 @@ func parseModelCatalog(raw []byte) []pluginapi.ModelInfo {
 		if row["disabled"] == true || row["enabled"] == false {
 			continue
 		}
+		if row["videoGeneration"] != nil {
+			continue
+		}
 		id := ""
 		for _, k := range []string{"id", "modelId", "model", "name"} {
 			if s, ok := row[k].(string); ok && s != "" {
@@ -192,13 +195,14 @@ func parseModelCatalog(raw []byte) []pluginapi.ModelInfo {
 			continue
 		}
 		if tags, ok := row["tags"].([]any); ok {
-			image := false
+			media := false
 			for _, t := range tags {
-				if fmt.Sprint(t) == "text-to-image" {
-					image = true
+				if fmt.Sprint(t) == "text-to-image" || isVideoTag(fmt.Sprint(t)) {
+					media = true
+					break
 				}
 			}
-			if image {
+			if media {
 				continue
 			}
 		}

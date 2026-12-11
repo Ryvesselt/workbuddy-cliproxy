@@ -227,7 +227,15 @@ func streamClose(streamID string) {
 func handleMethod(method string, request []byte) ([]byte, error) {
 	switch method {
 	case pluginabi.MethodPluginRegister, pluginabi.MethodPluginReconfigure:
-		return okEnvelope(wbRegistration())
+		var host struct {
+			SchemaVersion uint32 `json:"schema_version"`
+		}
+		if len(request) > 0 {
+			if err := json.Unmarshal(request, &host); err != nil {
+				return nil, err
+			}
+		}
+		return okEnvelope(wbRegistration(host.SchemaVersion))
 	case pluginabi.MethodModelStatic:
 		return okEnvelope(pluginapi.ModelResponse{Provider: providerName, Models: wbModels()})
 	case pluginabi.MethodModelForAuth:
@@ -248,6 +256,10 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return handleExecExecute(request)
 	case pluginabi.MethodExecutorExecuteStream:
 		return handleExecStream(request)
+	case pluginabi.MethodManagementRegister:
+		return okEnvelope(videoRoutes())
+	case pluginabi.MethodManagementHandle:
+		return handleVideoManagement(request)
 	default:
 		return errorEnvelope("unknown_method", "unknown method: "+method), nil
 	}
@@ -282,6 +294,7 @@ type registrationCapability struct {
 	ModelProvider         bool                         `json:"model_provider"`
 	AuthProvider          bool                         `json:"auth_provider"`
 	Executor              bool                         `json:"executor"`
+	ManagementAPI         bool                         `json:"management_api"`
 	ExecutorModelScope    pluginapi.ExecutorModelScope `json:"executor_model_scope"`
 	ExecutorInputFormats  []string                     `json:"executor_input_formats,omitempty"`
 	ExecutorOutputFormats []string                     `json:"executor_output_formats,omitempty"`
@@ -292,9 +305,16 @@ type streamResponse struct {
 	Chunks  []pluginapi.ExecutorStreamChunk `json:"chunks,omitempty"`
 }
 
-func wbRegistration() registration {
+func wbRegistration(hostSchema uint32) registration {
+	schema := pluginabi.SchemaVersion
+	// Schema 6 keeps signed video URLs intact when the host writes JSON.
+	const rawManagementSchema = 6
+	videoEnabled := hostSchema >= rawManagementSchema
+	if videoEnabled {
+		schema = rawManagementSchema
+	}
 	return registration{
-		SchemaVersion: pluginabi.SchemaVersion,
+		SchemaVersion: schema,
 		Metadata: pluginapi.Metadata{
 			Name:             providerName,
 			Version:          "0.2.0",
@@ -305,6 +325,7 @@ func wbRegistration() registration {
 			ModelProvider:         true,
 			AuthProvider:          true,
 			Executor:              true,
+			ManagementAPI:         videoEnabled,
 			ExecutorModelScope:    pluginapi.ExecutorModelScopeBoth,
 			ExecutorInputFormats:  []string{"chat-completions"},
 			ExecutorOutputFormats: []string{"chat-completions"},
